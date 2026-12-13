@@ -1,0 +1,806 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Tapline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: phone-first single column; sticky top bar + bottom tab bar; content scrolls between.
+   Palette: deliberate deep green accent (WhatsApp-adjacent, not neon) on green-biased neutrals. */
+:root{
+  --bg:#f3f5f3; --surface:#ffffff; --surface-2:#eef1ee; --line:#dde3dd;
+  --fg:#15201a; --muted:#5d6b62; --faint:#8a988f;
+  --accent:#0f7a4f; --accent-ink:#ffffff; --accent-soft:#e3f2ea;
+  --over:#b4432a; --over-soft:#f8e4de; --due:#0f7a4f; --soon:#8a6d1a; --soon-soft:#f6edcf;
+  --done:#8a988f; --done-soft:#e8ece9;
+  --shadow:0 1px 2px rgba(20,40,30,.06),0 6px 20px rgba(20,40,30,.06);
+  --r:14px; --r-sm:10px;
+  --font:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  --display:"Space Grotesk",var(--font);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1512; --surface:#161e1a; --surface-2:#1c2621; --line:#2a352e;
+  --fg:#e8efe9; --muted:#9fb0a5; --faint:#6f8076;
+  --accent:#36c489; --accent-ink:#06130d; --accent-soft:#143226;
+  --over:#f08a6f; --over-soft:#3a1d16; --due:#36c489; --soon:#e8c766; --soon-soft:#332a12;
+  --done:#6f8076; --done-soft:#1c2621;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1512; --surface:#161e1a; --surface-2:#1c2621; --line:#2a352e;
+  --fg:#e8efe9; --muted:#9fb0a5; --faint:#6f8076;
+  --accent:#36c489; --accent-ink:#06130d; --accent-soft:#143226;
+  --over:#f08a6f; --over-soft:#3a1d16; --due:#36c489; --soon:#e8c766; --soon-soft:#332a12;
+  --done:#6f8076; --done-soft:#1c2621;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:21}
+.topbar-in{max-width:760px;margin:0 auto;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;margin-right:auto;min-width:0}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.logo svg{width:17px;height:17px}
+.brand b{font-family:var(--display);font-size:1.12rem;letter-spacing:-.02em}
+.brand .tag{font-size:.64rem;color:var(--faint);letter-spacing:.14em;text-transform:uppercase;margin-top:1px}
+.iconbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn svg{width:18px;height:18px;stroke:var(--fg)}
+.iconbtn:hover{background:var(--surface-2)}
+
+/* main */
+main{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:16px;padding-bottom:96px}
+.view{display:none}
+.view.active{display:block}
+.viewhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.viewhead h2{font-size:1.5rem}
+.viewhead .sub{color:var(--muted);font-size:.9rem}
+.datestrip{color:var(--muted);font-size:.82rem;margin-bottom:14px}
+
+/* sample banner */
+.banner{display:flex;gap:10px;align-items:center;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);color:var(--fg);border-radius:var(--r);padding:11px 13px;margin-bottom:14px;font-size:.84rem}
+.banner svg{width:17px;height:17px;flex:none;stroke:var(--accent)}
+.banner b{color:var(--accent)}
+.banner button{margin-left:auto;background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;white-space:nowrap;padding:4px}
+
+/* stat row */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.stat .n{font-family:var(--display);font-size:1.6rem;line-height:1;letter-spacing:-.02em}
+.stat .l{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
+.stat.over .n{color:var(--over)} .stat.due .n{color:var(--accent)}
+
+/* follow-up card */
+.cards{display:flex;flex-direction:column;gap:11px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.card.flag-over{border-left:4px solid var(--over)}
+.card.flag-due{border-left:4px solid var(--accent)}
+.card.flag-soon{border-left:4px solid var(--soon)}
+.card.sent{opacity:.62}
+.card-top{display:flex;align-items:flex-start;gap:10px;padding:13px 14px 9px}
+.who{min-width:0;flex:1}
+.who .name{font-weight:600;font-size:1.02rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.who .meta{color:var(--muted);font-size:.8rem;margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.when{text-align:right;flex:none;font-size:.74rem;font-weight:600;white-space:nowrap}
+.when.over{color:var(--over)} .when.due{color:var(--accent)} .when.soon{color:var(--soon)}
+.pill{font-size:.66rem;font-weight:600;padding:2px 8px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+.pill.type{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.pill.buyer{background:var(--accent-soft);color:var(--accent)}
+.pill.status{background:var(--surface-2);color:var(--muted)}
+.msgbox{margin:0 14px 11px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;font-size:.86rem;color:var(--fg);white-space:pre-wrap;position:relative}
+.msgbox .tname{display:block;font-size:.66rem;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+.msgbox.missing{color:var(--over);background:var(--over-soft);border-color:color-mix(in srgb,var(--over) 30%,transparent)}
+.actions{display:flex;gap:8px;padding:0 14px 13px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:9px 13px;font-weight:600;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--fg)}
+.btn:hover{background:var(--surface-2)}
+.btn svg{width:16px;height:16px}
+.btn.wa{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1;justify-content:center;min-width:140px}
+.btn.wa:hover{filter:brightness(1.05)}
+.btn.wa svg{stroke:var(--accent-ink);fill:none}
+.btn.ghost{color:var(--muted)}
+.sentrow{display:flex;align-items:center;gap:10px;padding:0 14px 13px;font-size:.84rem;flex-wrap:wrap}
+.sentrow .ok{color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.sentrow .ok svg{width:15px;height:15px;stroke:var(--accent)}
+.chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--accent)}
+.linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.8rem;padding:0}
+
+/* empty state */
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty .big{width:56px;height:56px;border-radius:16px;background:var(--accent-soft);display:grid;place-items:center;margin:0 auto 14px}
+.empty .big svg{width:26px;height:26px;stroke:var(--accent)}
+.empty h3{font-size:1.15rem;color:var(--fg);margin-bottom:6px}
+.empty p{max-width:34ch;margin:0 auto}
+
+/* lists / clients */
+.toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.search{flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 11px}
+.search svg{width:16px;height:16px;stroke:var(--faint);flex:none}
+.search input{border:none;background:none;outline:none;width:100%}
+select.filter{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;cursor:pointer}
+.clientrow{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;cursor:pointer;margin-bottom:8px}
+.clientrow:hover{background:var(--surface-2)}
+.avatar{width:38px;height:38px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none;font-family:var(--display)}
+.clientrow .c-main{min-width:0;flex:1}
+.clientrow .c-name{font-weight:600}
+.clientrow .c-sub{color:var(--muted);font-size:.8rem;margin-top:2px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.clientrow .c-next{text-align:right;font-size:.74rem;flex:none}
+.clientrow .c-next .d{font-weight:600}
+.clientrow .c-next .t{color:var(--faint)}
+
+/* templates */
+.tpl{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;margin-bottom:10px}
+.tpl .th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tpl .th .nm{font-weight:600;font-family:var(--display)}
+.tpl .th .ct{margin-left:auto;display:flex;gap:6px}
+.tpl textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-sm);padding:10px 12px;line-height:1.5;font-size:.88rem}
+.tpl input.tplname{border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-sm);padding:7px 10px;font-weight:600;font-family:var(--display)}
+.hintrow{font-size:.74rem;color:var(--faint);margin-top:7px}
+.hintrow code{background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.92em}
+
+/* buttons big */
+.addbtn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);padding:10px 15px;font-weight:600;cursor:pointer}
+.addbtn svg{width:17px;height:17px;stroke:var(--accent-ink)}
+.secbtn{display:inline-flex;align-items:center;gap:8px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 15px;font-weight:600;cursor:pointer}
+.secbtn svg{width:17px;height:17px;stroke:var(--fg)}
+
+/* import */
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:30px 18px;text-align:center;background:var(--surface);cursor:pointer;transition:.15s}
+.drop.drag{border-color:var(--accent);background:var(--accent-soft)}
+.drop svg{width:34px;height:34px;stroke:var(--accent);margin-bottom:10px}
+.drop h3{margin-bottom:5px;font-size:1.05rem}
+.drop p{color:var(--muted);font-size:.86rem;margin:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:15px;margin-top:14px}
+.panel h3{font-size:1rem;margin-bottom:4px}
+.panel .psub{color:var(--muted);font-size:.84rem;margin-bottom:12px}
+.maprow{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:wrap}
+.maprow label{width:112px;font-size:.84rem;color:var(--muted);flex:none}
+.maprow select{flex:1;min-width:150px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px}
+.previewtbl{width:100%;border-collapse:collapse;font-size:.78rem;margin-top:10px}
+.previewtbl th,.previewtbl td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}
+.previewtbl th{background:var(--surface-2);color:var(--muted);font-weight:600}
+.scroller{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r-sm)}
+.ta-backup{width:100%;min-height:120px;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-sm);padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;margin-top:10px}
+
+/* bottom tabs */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+.tab{background:none;border:none;cursor:pointer;padding:9px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--faint);position:relative}
+.tab svg{width:21px;height:21px;stroke:currentColor;fill:none}
+.tab span{font-size:.66rem;font-weight:600;letter-spacing:.01em}
+.tab.active{color:var(--accent)}
+.tab .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;background:var(--over);color:#fff;border-radius:999px;font-size:.6rem;font-weight:700;display:grid;place-items:center}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;background:rgba(10,20,15,.45)}
+.modal.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto;box-shadow:var(--shadow)}
+@media(min-width:620px){.modal{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{font-size:1.2rem;margin-bottom:2px}
+.sheet .shsub{color:var(--muted);font-size:.84rem;margin-bottom:14px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px}
+.field.two{display:flex;gap:10px}.field.two>div{flex:1}
+.touchlist{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.touchitem{display:flex;gap:8px;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px}
+.touchitem input,.touchitem select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+.touchitem input[type=date]{flex:none;width:140px}
+.touchitem select{flex:1;min-width:0}
+.touchitem .del{background:none;border:none;color:var(--faint);cursor:pointer;flex:none;padding:4px}
+.touchitem .del svg{width:16px;height:16px;stroke:currentColor}
+.touchitem.done-t{opacity:.55}
+.sheet-actions{display:flex;gap:10px;margin-top:18px}
+.sheet-actions .addbtn{flex:1;justify-content:center}
+.sheet-actions .secbtn{justify-content:center}
+.dangerbtn{background:none;border:none;color:var(--over);font-weight:600;cursor:pointer;padding:8px;font-size:.85rem}
+.addtouch{align-self:flex-start;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:var(--r-sm);padding:7px 11px;cursor:pointer;font-weight:600;font-size:.82rem;margin-top:8px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.85rem;font-weight:600;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw}
+.toast.show{opacity:1;pointer-events:auto}
+.toast button{background:none;border:none;color:var(--accent);font-weight:700;cursor:pointer;padding:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{text-align:center;color:var(--faint);font-size:.72rem;margin-top:26px;line-height:1.6}
+</style>
+
+<div class="topbar"><div class="topbar-in">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M3 20l1.6-4A8 8 0 1 1 8 18.4L3 20z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+    <div style="min-width:0"><b>Tapline</b><div class="tag">Follow-up desk</div></div>
+  </div>
+  <button class="iconbtn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
+  <button class="iconbtn" id="settingsBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H1a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.6 1.6 0 0 0 1-1.5V1a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.6 1.6 0 0 0 1.5 1H23a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+</div></div>
+
+<main id="main">
+  <!-- TODAY -->
+  <section class="view active" id="view-today">
+    <div class="viewhead"><h2>Today</h2><span class="sub" id="todaySub"></span></div>
+    <div class="datestrip" id="dateStrip"></div>
+    <div id="sampleBanner"></div>
+    <div class="stats" id="statRow"></div>
+    <div id="todayList" class="cards"></div>
+  </section>
+
+  <!-- CLIENTS -->
+  <section class="view" id="view-clients">
+    <div class="viewhead"><h2>Clients</h2><span class="sub" id="clientCount"></span></div>
+    <div class="datestrip">Tap a client to edit details and their follow-up schedule.</div>
+    <div class="toolbar">
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="clientSearch" placeholder="Search name or number"></div>
+      <select class="filter" id="typeFilter"><option value="">All types</option></select>
+      <button class="addbtn" id="addClientBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+    </div>
+    <div id="clientList"></div>
+  </section>
+
+  <!-- TEMPLATES -->
+  <section class="view" id="view-templates">
+    <div class="viewhead"><h2>Templates</h2><span class="sub" id="tplCount"></span></div>
+    <div class="datestrip">Your message library. Use <code style="background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px">{Name}</code> or <code style="background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px">{FirstName}</code> to drop in the client's name. Edits save automatically.</div>
+    <div style="margin-bottom:14px"><button class="addbtn" id="addTplBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New template</button></div>
+    <div id="tplList"></div>
+  </section>
+
+  <!-- DATA -->
+  <section class="view" id="view-data">
+    <div class="viewhead"><h2>Import &amp; backup</h2></div>
+    <div class="datestrip">Load your own client list from Excel or CSV. Everything stays on this device — nothing is uploaded anywhere.</div>
+    <div class="drop" id="dropzone">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+      <h3>Drop your spreadsheet here</h3>
+      <p>Excel (.xlsx) or CSV — or tap to choose a file</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+    <div id="importPanel"></div>
+
+    <div class="panel">
+      <h3>Backup your data</h3>
+      <p class="psub">Copy this text somewhere safe. To restore on another device, paste it below and tap Restore.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="secbtn" id="copyBackup"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy backup</button>
+        <button class="secbtn" id="restoreBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Restore from text</button>
+      </div>
+      <textarea class="ta-backup" id="backupArea" placeholder="Your backup text appears here when you tap Copy backup — or paste a backup here and tap Restore." spellcheck="false"></textarea>
+    </div>
+
+    <div class="panel">
+      <h3>Start over</h3>
+      <p class="psub">Clear everything on this device and reload fresh sample data.</p>
+      <button class="dangerbtn" id="resetBtn">Reset all data</button>
+    </div>
+    <div class="foot">Tapline keeps all client data in this browser only. Messages open in WhatsApp for you to review and send — nothing sends automatically.</div>
+  </section>
+</main>
+
+<nav class="tabbar"><div class="tabbar-in" id="tabbar">
+  <button class="tab active" data-view="today"><svg viewBox="0 0 24 24"><path d="M3 10h18M7 3v3m10-3v3M5 6h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg><span>Today</span><span class="badge" id="todayBadge" hidden></span></button>
+  <button class="tab" data-view="clients"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1A4 4 0 0 1 16 11"/></svg><span>Clients</span></button>
+  <button class="tab" data-view="templates"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3z"/></svg><span>Templates</span></button>
+  <button class="tab" data-view="data"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg><span>Data</span></button>
+</div></nav>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+const TODAY=todayStr();
+
+const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12,
+january:1,february:2,march:3,april:4,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+function parseDate(v){
+  if(v==null||v==="")return null;
+  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());
+  if(typeof v==="number"){ // excel serial
+    const d=new Date(Math.round((v-25569)*86400*1000));
+    if(!isNaN(d))return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());
+  }
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m)return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
+  m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{4})$/); // 7 Sept 2026
+  if(m){const mo=MONTHS[m[2].toLowerCase()];if(mo)return m[3]+"-"+pad(mo)+"-"+pad(+m[1]);}
+  m=s.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/); // Sept 7 2026
+  if(m){const mo=MONTHS[m[1].toLowerCase()];if(mo)return m[3]+"-"+pad(mo)+"-"+pad(+m[2]);}
+  m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/); // d/m/y
+  if(m){let y=+m[3];if(y<100)y+=2000;return y+"-"+pad(+m[2])+"-"+pad(+m[1]);}
+  const d=new Date(s); if(!isNaN(d))return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  return null;
+}
+function fmtDate(iso){ if(!iso)return"—"; const [y,m,d]=iso.split("-").map(Number);
+  const mn=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1];
+  return d+" "+mn+(y!==new Date().getFullYear()?" "+y:""); }
+function daysFromToday(iso){ if(!iso)return null;
+  const a=new Date(TODAY+"T00:00"), b=new Date(iso+"T00:00");
+  return Math.round((b-a)/86400000); }
+function relLabel(iso){ const d=daysFromToday(iso); if(d===null)return"";
+  if(d<0)return Math.abs(d)+"d overdue"; if(d===0)return"Due today"; if(d===1)return"Tomorrow"; return"In "+d+"d"; }
+function urgency(iso){ const d=daysFromToday(iso); if(d===null)return"soon"; if(d<0)return"over"; if(d===0)return"due"; return"soon"; }
+
+function normPhone(raw){ let s=String(raw||"").replace(/[^\d+]/g,"").replace(/^\+/,"");
+  const cc=state.settings.countryCode||"65";
+  if(!s)return""; if(s.startsWith("00"))s=s.slice(2);
+  if(s.length>=8&&s.length<=9&&!s.startsWith(cc))s=cc+s;  // local mobile -> add cc
+  return s; }
+function firstName(n){return String(n||"").trim().split(/\s+/)[0]||n||"";}
+function titleCase(n){return String(n||"").toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase());}
+function merge(body,client){ return String(body||"")
+  .replace(/\{FirstName\}/gi,titleCase(firstName(client.name)))
+  .replace(/\{Name\}/gi,titleCase(client.name)); }
+function tplByName(n){ if(!n)return null; const k=String(n).trim().toLowerCase();
+  return state.templates.find(t=>t.name.trim().toLowerCase()===k)||null; }
+function waLink(client,msg){ const p=normPhone(client.phone); return"https://wa.me/"+p+"?text="+encodeURIComponent(msg); }
+
+/* ---------- storage ---------- */
+const KEY="tapline.v1";
+let state=null;
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+function load(){ try{const r=localStorage.getItem(KEY); if(r)return JSON.parse(r);}catch(e){} return null; }
+
+/* ---------- sample data (clearly marked) ---------- */
+function sampleTemplates(){
+  const T=(name,body)=>({id:uid(),name,body});
+  return [
+    T("Appt","Hi {FirstName}, this is Jordan from Horizon Realty. I'll be in your area next week and would love to show you a couple of options that fit what you mentioned. Would a weekday evening or the weekend work better for you?"),
+    T("15mth policy removal","Hi {FirstName}, quick one — the 15-month wait-out rule for private owners buying an HDB resale is something a lot of my clients have been asking about. It changes the timeline quite a bit. Want me to send you a simple breakdown of how it affects your plans?"),
+    T("Top 5 main market concerns","Hi {FirstName}, I put together the 5 things buyers keep asking me about this quarter — financing, timing, and where prices are actually moving. Happy to share it. Shall I send it over?"),
+    T("Essentials","Hi {FirstName}, hope you're well. Whenever you're ready to start looking, I can send you a short shortlist that matches your budget and location so you're not scrolling through hundreds of listings. Want me to pull that together?"),
+    T("Cooling Measures","Hi {FirstName}, with the latest cooling measures there's been some movement in what's realistic for buyers right now. I'd rather you hear it straight than from a headline. Free for a 10-min call this week?"),
+    T("Resale Hook","Hi {FirstName}, a unit just came up near you that moved fast last time round. Before it's gone — want me to send you the details and the recent transacted prices for the block?"),
+    T("3phase Transformation","Hi {FirstName}, the area you were asking about is part of a 3-phase rejuvenation plan that tends to lift long-term value. I can show you exactly which phase affects which blocks. Keen to see it?"),
+    T("Interest Rates","Hi {FirstName}, interest rates have shifted again and it changes the monthly repayment maths for a lot of buyers. Want me to run a quick before/after on a typical loan so you can see where you'd stand?"),
+    T("Land Prices fall","Hi {FirstName}, there's been some talk about land prices softening — worth understanding what it actually means for resale values in your area rather than the scary version online. Shall I give you the grounded take?"),
+    T("Check in on citizenship","Hi {FirstName}, just checking in — any update on the PR/citizenship side of things? It affects loan limits and stamp duty quite a bit, so I'd love to make sure your plan still lines up. How's it going?")
+  ];
+}
+function sampleClients(tpls){
+  const n=nm=>tpls.find(t=>t.name===nm)?nm:nm;
+  const mk=(name,phone,leadType,leadStatus,last,touches)=>({
+    id:uid(),name,phone,leadType,leadStatus,notes:"",
+    lastContact:last,touches:touches.map(t=>({id:uid(),date:t[0],templateName:t[1],status:"pending",sentAt:null,replied:false}))
+  });
+  const t=TODAY, d=(off)=>{const x=new Date(TODAY+"T00:00");x.setDate(x.getDate()+off);return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate());};
+  return [
+    mk("Rajeswaran","91230001","Buyer","Contacted",{date:d(-40),templateName:"Appt"},[[d(-2),"Resale Hook"],[d(9),"Cooling Measures"]]),
+    mk("Cindy Yong","91230002","Coldcall","Contacted",{date:d(-30),templateName:"15mth policy removal"},[[d(0),"Top 5 main market concerns"],[d(14),"Essentials"]]),
+    mk("Mr Ling","91230003","Carousell","Contacted",{date:d(-20),templateName:"Essentials"},[[d(0),"Resale Hook"]]),
+    mk("Aishah","91230004","Coldcall","Contacted",{date:d(-15),templateName:"Top 5 main market concerns"},[[d(-1),"Essentials"],[d(12),"Cooling Measures"]]),
+    mk("Ms Ang Pek Suan","91230005","Coldcall","Contacted",{date:d(-18),templateName:"15mth policy removal"},[[d(0),"Top 5 main market concerns"]]),
+    mk("Eugene","91230006","Coldcall","Contacted",{date:d(-12),templateName:"Resale Hook"},[[d(3),"Cooling Measures"]]),
+    mk("Jason","91230007","Privyr","Contacted",{date:d(-9),templateName:"Resale Hook"},[[d(0),"3phase Transformation"],[d(10),"Essentials"]]),
+    mk("Wayne","91230008","Buyer","Follow-up",{date:d(-6),templateName:"Resale Hook"},[[d(-3),"Check in on citizenship"],[d(5),"Interest Rates"]]),
+    mk("Pauline Lee","91230009","Privyr","Contacted",{date:d(-5),templateName:"Interest Rates"},[[d(1),"Cooling Measures"]]),
+    mk("Terence","91230010","Privyr","Follow-up",{date:d(-4),templateName:"3phase Transformation"},[[d(0),"Cooling Measures"]]),
+    mk("Francis","91230011","Privyr","Contacted",{date:d(-7),templateName:"Land Prices fall"},[[d(2),"3phase Transformation"]]),
+    mk("Haney Noor","91230012","Privyr","Contacted",{date:d(-8),templateName:"Resale Hook"},[[d(-1),"Essentials"]])
+  ];
+}
+function freshState(){
+  const tpls=sampleTemplates();
+  return {settings:{agentName:"",signature:"",countryCode:"65"},templates:tpls,clients:sampleClients(tpls),sample:true};
+}
+
+/* ---------- derive today's touches ---------- */
+function openTouches(){
+  const out=[];
+  for(const c of state.clients){
+    for(const tt of (c.touches||[])){
+      if(tt.status==="pending"||tt.status==="sent"){
+        out.push({client:c,touch:tt});
+      }
+    }
+  }
+  return out;
+}
+function dueTouches(){ // pending & date<=today, plus recently sent today
+  return openTouches().filter(x=>{
+    if(x.touch.status==="sent"){ return x.touch.sentAt&&x.touch.sentAt.slice(0,10)===TODAY; }
+    return x.touch.date<=TODAY;
+  }).sort((a,b)=>{
+    const sa=a.touch.status==="sent"?1:0, sb=b.touch.status==="sent"?1:0;
+    if(sa!==sb)return sa-sb;
+    return (a.touch.date<b.touch.date?-1:a.touch.date>b.touch.date?1:0);
+  });
+}
+
+/* ---------- render: TODAY ---------- */
+function renderToday(){
+  $("#dateStrip").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  // sample banner
+  $("#sampleBanner").innerHTML = state.sample
+    ? `<div class="banner"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><div>You're looking at <b>sample data</b> so you can see how it works. Go to <b>Data</b> to import a real client list, or start fresh.</div><button id="clearSample">Start fresh</button></div>`
+    : "";
+  const due=dueTouches();
+  const pend=due.filter(x=>x.touch.status==="pending");
+  const over=pend.filter(x=>x.touch.date<TODAY).length;
+  const today0=pend.filter(x=>x.touch.date===TODAY).length;
+  const sentToday=due.filter(x=>x.touch.status==="sent").length;
+  $("#statRow").innerHTML=`
+    <div class="stat over"><div class="n tnum">${over}</div><div class="l">Overdue</div></div>
+    <div class="stat due"><div class="n tnum">${today0}</div><div class="l">Due today</div></div>
+    <div class="stat"><div class="n tnum">${sentToday}</div><div class="l">Sent today</div></div>`;
+  $("#todaySub").textContent=pend.length?`${pend.length} to send`:"all clear";
+  const badge=$("#todayBadge");
+  if(pend.length){badge.hidden=false;badge.textContent=pend.length>99?"99+":pend.length;}else badge.hidden=true;
+
+  const list=$("#todayList");
+  if(!due.length){
+    list.innerHTML=`<div class="empty"><div class="big"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h3>Nothing due today</h3><p>You're all caught up. New follow-ups will appear here on their scheduled date.</p></div>`;
+    return;
+  }
+  list.innerHTML=due.map(x=>cardHTML(x.client,x.touch)).join("");
+}
+function cardHTML(c,tt){
+  const u=urgency(tt.date), sent=tt.status==="sent";
+  const tpl=tplByName(tt.templateName);
+  const msg=tpl?merge(tpl.body,c):"";
+  const typeClass=/buyer/i.test(c.leadType)?"buyer":"type";
+  const msgInner = tpl
+    ? `<span class="tname">${esc(tt.templateName)}</span>${esc(msg)}`
+    : `<span class="tname">${esc(tt.templateName||"No template")}</span>No template named “${esc(tt.templateName||"")}”. Open Templates to create it, or edit this client's schedule.`;
+  const actions = sent
+    ? `<div class="sentrow">
+         <span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Sent ${tt.sentAt?fmtDate(tt.sentAt.slice(0,10)):""}</span>
+         <label class="chk"><input type="checkbox" data-act="replied" data-c="${c.id}" data-t="${tt.id}" ${tt.replied?"checked":""}>Got a reply</label>
+         <button class="linkbtn" data-act="undo" data-c="${c.id}" data-t="${tt.id}">Undo</button>
+       </div>`
+    : `<div class="actions">
+         <a class="btn wa" href="${tpl?esc(waLink(c,msg)):"#"}" ${tpl?'target="_blank" rel="noopener"':''} data-act="open" data-c="${c.id}" data-t="${tt.id}">
+           <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 20l1.6-4A8 8 0 1 1 8 18.4L3 20z" stroke-linejoin="round"/></svg>Open WhatsApp</a>
+         <button class="btn ghost" data-act="reschedule" data-c="${c.id}" data-t="${tt.id}"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Reschedule</button>
+         <button class="btn ghost" data-act="skip" data-c="${c.id}" data-t="${tt.id}">Skip</button>
+       </div>`;
+  return `<div class="card flag-${u} ${sent?"sent":""}">
+    <div class="card-top">
+      <div class="who">
+        <div class="name">${esc(titleCase(c.name))} <span class="pill ${typeClass}">${esc(c.leadType||"Lead")}</span></div>
+        <div class="meta"><span class="tnum">${esc(c.phone||"no number")}</span>${c.leadStatus?`<span class="pill status">${esc(c.leadStatus)}</span>`:""}</div>
+      </div>
+      <div class="when ${u}">${esc(relLabel(tt.date))}<br><span style="color:var(--faint);font-weight:500">${esc(fmtDate(tt.date))}</span></div>
+    </div>
+    <div class="msgbox ${tpl?"":"missing"}">${msgInner}</div>
+    ${actions}
+  </div>`;
+}
+
+/* ---------- render: CLIENTS ---------- */
+function renderClients(){
+  const types=[...new Set(state.clients.map(c=>c.leadType).filter(Boolean))];
+  const sel=$("#typeFilter"),cur=sel.value;
+  sel.innerHTML=`<option value="">All types</option>`+types.map(t=>`<option ${t===cur?"selected":""}>${esc(t)}</option>`).join("");
+  $("#clientCount").textContent=state.clients.length+" total";
+  const q=($("#clientSearch").value||"").toLowerCase().trim();
+  const tf=sel.value;
+  let rows=state.clients.filter(c=>{
+    if(tf&&c.leadType!==tf)return false;
+    if(q&&!((c.name||"").toLowerCase().includes(q)||(c.phone||"").includes(q)))return false;
+    return true;
+  });
+  rows.sort((a,b)=>{const na=nextTouch(a),nb=nextTouch(b);
+    const da=na?na.date:"9999",db=nb?nb.date:"9999";return da<db?-1:da>db?1:0;});
+  const list=$("#clientList");
+  if(!rows.length){ list.innerHTML=`<div class="empty"><div class="big"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><h3>${state.clients.length?"No matches":"No clients yet"}</h3><p>${state.clients.length?"Try a different search or filter.":"Add a client, or import your spreadsheet from the Data tab."}</p></div>`; return; }
+  list.innerHTML=rows.map(c=>{
+    const nt=nextTouch(c);
+    const initials=(titleCase(c.name).match(/\b[A-Za-z]/g)||["?"]).slice(0,2).join("");
+    return `<div class="clientrow" data-act="editclient" data-c="${c.id}">
+      <div class="avatar">${esc(initials)}</div>
+      <div class="c-main"><div class="c-name">${esc(titleCase(c.name))}</div>
+        <div class="c-sub"><span class="tnum">${esc(c.phone||"—")}</span>${c.leadType?`<span class="pill type">${esc(c.leadType)}</span>`:""}</div></div>
+      <div class="c-next">${nt?`<div class="d ${urgency(nt.date)}" style="color:var(--${urgency(nt.date)==='over'?'over':urgency(nt.date)==='due'?'accent':'soon'})">${esc(relLabel(nt.date))}</div><div class="t">${esc(nt.templateName||"")}</div>`:`<div class="t">no follow-up</div>`}</div>
+    </div>`;
+  }).join("");
+}
+function nextTouch(c){ const p=(c.touches||[]).filter(t=>t.status==="pending").sort((a,b)=>a.date<b.date?-1:1); return p[0]||null; }
+
+/* ---------- render: TEMPLATES ---------- */
+function renderTemplates(){
+  $("#tplCount").textContent=state.templates.length+" messages";
+  const list=$("#tplList");
+  list.innerHTML=state.templates.map(t=>`
+    <div class="tpl" data-id="${t.id}">
+      <div class="th">
+        <input class="tplname" data-act="tplname" data-id="${t.id}" value="${esc(t.name)}">
+        <div class="ct"><button class="iconbtn" data-act="tpldel" data-id="${t.id}" title="Delete" style="width:34px;height:34px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></div>
+      </div>
+      <textarea data-act="tplbody" data-id="${t.id}" placeholder="Write your message…">${esc(t.body)}</textarea>
+      <div class="hintrow">${t.body&&t.body.length?t.body.length+" characters":""}</div>
+    </div>`).join("");
+}
+
+/* ---------- modals ---------- */
+const modal=$("#modal"),sheet=$("#sheet");
+function openModal(html){ sheet.innerHTML=html; modal.classList.add("open"); }
+function closeModal(){ modal.classList.remove("open"); sheet.innerHTML=""; }
+modal.addEventListener("click",e=>{ if(e.target===modal)closeModal(); });
+
+function clientForm(c){
+  const isNew=!c;
+  c=c||{id:uid(),name:"",phone:"",leadType:"",leadStatus:"",notes:"",lastContact:null,touches:[]};
+  const tplOpts=t=>`<option value="">— pick template —</option>`+state.templates.map(x=>`<option ${x.name===t?"selected":""}>${esc(x.name)}</option>`).join("");
+  const touchRows=(c.touches||[]).map(tt=>`
+    <div class="touchitem ${tt.status!=='pending'?'done-t':''}" data-tid="${tt.id}">
+      <input type="date" value="${esc(tt.date||'')}" data-f="date">
+      <select data-f="tpl">${tplOpts(tt.templateName)}</select>
+      ${tt.status!=='pending'?`<span style="font-size:.7rem;color:var(--faint);flex:none">${tt.status}</span>`:``}
+      <button class="del" data-f="deltouch" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>`).join("");
+  openModal(`
+    <h3>${isNew?"Add client":"Edit client"}</h3>
+    <div class="shsub">Details and the full follow-up schedule for this person.</div>
+    <div class="field"><label>Name</label><input id="f-name" value="${esc(c.name)}" placeholder="e.g. Cindy Yong"></div>
+    <div class="field two">
+      <div><label>Phone</label><input id="f-phone" value="${esc(c.phone)}" placeholder="9123 4567" inputmode="tel"></div>
+      <div><label>Lead type</label><input id="f-type" value="${esc(c.leadType)}" placeholder="Buyer / Coldcall / Privyr" list="typelist"></div>
+    </div>
+    <datalist id="typelist">${[...new Set(state.clients.map(x=>x.leadType).filter(Boolean))].map(t=>`<option>${esc(t)}</option>`).join("")}</datalist>
+    <div class="field"><label>Status</label><input id="f-status" value="${esc(c.leadStatus)}" placeholder="Contacted / Follow-up"></div>
+    <div class="field"><label>Follow-up schedule</label>
+      <div class="touchlist" id="touchList">${touchRows||`<div style="color:var(--faint);font-size:.84rem">No follow-ups scheduled yet.</div>`}</div>
+      <button class="addtouch" id="addTouch">+ Add follow-up</button>
+    </div>
+    <div class="sheet-actions">
+      <button class="addbtn" id="saveClient">Save</button>
+      <button class="secbtn" id="cancelClient">Cancel</button>
+      ${isNew?"":`<button class="dangerbtn" id="delClient" style="margin-left:auto">Delete</button>`}
+    </div>
+  `);
+  sheet.dataset.cid=c.id; sheet.dataset.isnew=isNew?"1":"";
+  // stash existing touch statuses to preserve on save
+  sheet._touchMeta={}; (c.touches||[]).forEach(tt=>sheet._touchMeta[tt.id]={status:tt.status,sentAt:tt.sentAt,replied:tt.replied});
+  sheet._origId=c.id;
+  $("#addTouch").onclick=()=>{
+    const row=document.createElement("div"); row.className="touchitem"; row.dataset.tid=uid();
+    row.innerHTML=`<input type="date" value="${TODAY}" data-f="date"><select data-f="tpl">${tplOpts("")}</select><button class="del" data-f="deltouch"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" style="width:16px;height:16px"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+    const empty=$("#touchList").firstElementChild;
+    if(empty&&!empty.dataset.tid)empty.remove();
+    $("#touchList").appendChild(row);
+  };
+  $("#touchList").addEventListener("click",e=>{ const b=e.target.closest('[data-f="deltouch"]'); if(b)b.closest(".touchitem").remove(); });
+  $("#cancelClient").onclick=closeModal;
+  if(!isNew)$("#delClient").onclick=()=>{ if($("#delClient").dataset.confirm){ state.clients=state.clients.filter(x=>x.id!==c.id); save();closeModal();renderAll();toast("Client deleted"); } else { $("#delClient").dataset.confirm="1"; $("#delClient").textContent="Tap again to delete"; } };
+  $("#saveClient").onclick=()=>{
+    const touches=$$("#touchList .touchitem").filter(r=>r.dataset.tid).map(r=>{
+      const id=r.dataset.tid, meta=sheet._touchMeta[id]||{status:"pending",sentAt:null,replied:false};
+      return {id,date:$('[data-f="date"]',r).value||TODAY,templateName:$('[data-f="tpl"]',r).value,status:meta.status||"pending",sentAt:meta.sentAt||null,replied:!!meta.replied};
+    });
+    const obj={id:c.id,name:$("#f-name").value.trim(),phone:$("#f-phone").value.trim(),leadType:$("#f-type").value.trim(),leadStatus:$("#f-status").value.trim(),notes:c.notes||"",lastContact:c.lastContact||null,touches};
+    if(!obj.name){ $("#f-name").focus(); return; }
+    const i=state.clients.findIndex(x=>x.id===c.id);
+    if(i>=0)state.clients[i]=obj; else state.clients.push(obj);
+    save();closeModal();renderAll();toast(isNew?"Client added":"Saved");
+  };
+}
+
+function rescheduleForm(cId,tId){
+  const c=state.clients.find(x=>x.id===cId),tt=(c.touches||[]).find(x=>x.id===tId); if(!tt)return;
+  openModal(`<h3>Reschedule</h3><div class="shsub">${esc(titleCase(c.name))} · ${esc(tt.templateName||"")}</div>
+    <div class="field"><label>New date</label><input type="date" id="f-date" value="${esc(tt.date)}"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+      ${[["+1 day",1],["+3 days",3],["+1 week",7],["+2 weeks",14],["+1 month",30]].map(([l,n])=>`<button class="secbtn quick" data-n="${n}" style="padding:7px 11px">${l}</button>`).join("")}
+    </div>
+    <div class="sheet-actions"><button class="addbtn" id="saveDate">Save</button><button class="secbtn" id="cancelDate">Cancel</button></div>`);
+  $$(".quick").forEach(b=>b.onclick=()=>{const x=new Date(TODAY+"T00:00");x.setDate(x.getDate()+ +b.dataset.n);$("#f-date").value=x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate());});
+  $("#cancelDate").onclick=closeModal;
+  $("#saveDate").onclick=()=>{ tt.date=$("#f-date").value||tt.date; tt.status="pending"; save();closeModal();renderAll();toast("Rescheduled to "+fmtDate(tt.date)); };
+}
+
+function settingsForm(){
+  const s=state.settings;
+  openModal(`<h3>Settings</h3><div class="shsub">These are used to build your WhatsApp links and personalise messages.</div>
+    <div class="field"><label>Default country code</label><input id="s-cc" value="${esc(s.countryCode||"65")}" inputmode="numeric" placeholder="65"><div class="hintrow" style="margin-top:6px">Singapore is 65. Local 8-digit numbers get this added automatically.</div></div>
+    <div class="field"><label>Your name (for {FirstName}/templates)</label><input id="s-name" value="${esc(s.agentName||"")}" placeholder="optional"></div>
+    <div class="sheet-actions"><button class="addbtn" id="saveSet">Save</button><button class="secbtn" id="cancelSet">Cancel</button></div>`);
+  $("#cancelSet").onclick=closeModal;
+  $("#saveSet").onclick=()=>{ s.countryCode=($("#s-cc").value||"65").replace(/\D/g,"")||"65"; s.agentName=$("#s-name").value.trim(); save();closeModal();renderAll();toast("Settings saved"); };
+}
+
+/* ---------- actions on cards ---------- */
+function handleAct(act,cId,tId,ev){
+  const c=state.clients.find(x=>x.id===cId);
+  if(act==="editclient"){ clientForm(c); return; }
+  const tt=c&&(c.touches||[]).find(x=>x.id===tId);
+  if(act==="open"){
+    const tpl=tplByName(tt.templateName);
+    if(!tpl){ ev.preventDefault(); toast("No template named “"+(tt.templateName||"")+"”"); switchView("templates"); return; }
+    // mark sent (link still opens via default anchor behaviour)
+    tt.status="sent"; tt.sentAt=new Date().toISOString(); save();
+    setTimeout(()=>{renderAll();},60);
+    toastUndo("Marked as sent",()=>{ tt.status="pending"; tt.sentAt=null; save();renderAll(); });
+    return;
+  }
+  if(act==="undo"){ tt.status="pending"; tt.sentAt=null; save();renderAll(); return; }
+  if(act==="replied"){ tt.replied=ev.target.checked; save(); return; }
+  if(act==="skip"){ tt.status="skipped"; save();renderAll();toastUndo("Skipped",()=>{tt.status="pending";save();renderAll();}); return; }
+  if(act==="reschedule"){ rescheduleForm(cId,tId); return; }
+}
+
+/* ---------- import ---------- */
+let parsed=null; // {headers, rows, mapping}
+function parseCSV(text){
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+    else{ if(ch==='"')q=true; else if(ch===","){row.push(cur);cur="";} else if(ch==="\n"){row.push(cur);rows.push(row);row=[];cur="";} else if(ch==="\r"){} else cur+=ch; }
+  }
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(r=>r.some(c=>String(c).trim()!==""));
+}
+function detectMapping(headers){
+  const h=headers.map(x=>String(x||"").toLowerCase());
+  const find=(...keys)=>{ for(let i=0;i<h.length;i++) if(keys.some(k=>h[i].includes(k))) return i; return -1; };
+  const name=find("name"), phone=find("phone","number","mobile","contact no","hp");
+  const type=find("lead type","type"), status=find("status");
+  const lastDate=find("last contact","last contacted","last date");
+  // pair every date-ish column with the script column to its right
+  const pairs=[];
+  for(let i=0;i<h.length;i++){
+    const isDate=(h[i].includes("follow")&&h[i].includes("date"))||h[i]===("last contact date")||h[i].includes("next follow");
+    if(isDate){ // find nearest script col to the right
+      let sc=-1; for(let j=i+1;j<h.length;j++){ if(h[j].includes("script")||h[j].includes("template")||h[j].includes("message")){sc=j;break;} if(h[j].includes("date"))break; }
+      pairs.push({dateCol:i,scriptCol:sc,isLast:h[i].includes("last")});
+    }
+  }
+  return {name,phone,type,status,lastDate,pairs};
+}
+function showImportPanel(){
+  const p=$("#importPanel");
+  if(!parsed){p.innerHTML="";return;}
+  const {headers,rows,mapping}=parsed;
+  const colOpt=(sel)=>`<option value="-1">— none —</option>`+headers.map((h,i)=>`<option value="${i}" ${i===sel?"selected":""}>${esc(h||("Column "+(i+1)))}</option>`).join("");
+  const preview=rows.slice(0,4);
+  p.innerHTML=`
+    <div class="panel">
+      <h3>Map your columns</h3>
+      <p class="psub">${rows.length} rows found. I auto-matched these — adjust if needed. Any “date + script” pairs become the follow-up schedule.</p>
+      <div class="maprow"><label>Name</label><select id="m-name">${colOpt(mapping.name)}</select></div>
+      <div class="maprow"><label>Phone</label><select id="m-phone">${colOpt(mapping.phone)}</select></div>
+      <div class="maprow"><label>Lead type</label><select id="m-type">${colOpt(mapping.type)}</select></div>
+      <div class="maprow"><label>Status</label><select id="m-status">${colOpt(mapping.status)}</select></div>
+      <div class="psub" style="margin:10px 0 4px"><b>${mapping.pairs.length}</b> follow-up date/script pair${mapping.pairs.length===1?"":"s"} detected${mapping.pairs.length?": "+mapping.pairs.map(pr=>esc(headers[pr.dateCol]||"date")+(pr.scriptCol>=0?" + "+esc(headers[pr.scriptCol]||"script"):" (no script)")).join(", "):""}.</div>
+      <div class="scroller"><table class="previewtbl"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${preview.map(r=>`<tr>${headers.map((_,i)=>`<td>${esc(r[i]==null?"":r[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="sheet-actions">
+        <button class="addbtn" id="doImport">Import ${rows.length} clients</button>
+        <label class="chk" style="color:var(--muted)"><input type="checkbox" id="replaceChk">Replace existing clients</label>
+      </div>
+    </div>`;
+  $("#doImport").onclick=runImport;
+}
+function runImport(){
+  const {headers,rows}=parsed;
+  const gi=id=>{const v=+$("#"+id).value;return isNaN(v)?-1:v;};
+  const nameC=gi("m-name"),phoneC=gi("m-phone"),typeC=gi("m-type"),statusC=gi("m-status");
+  const pairs=parsed.mapping.pairs;
+  const replace=$("#replaceChk").checked;
+  const newClients=[];
+  // ensure templates exist for any script names referenced
+  const seen=new Set(state.templates.map(t=>t.name.trim().toLowerCase()));
+  rows.forEach(r=>{
+    const name=nameC>=0?String(r[nameC]||"").trim():"";
+    if(!name)return;
+    const touches=[]; let last=null;
+    pairs.forEach(pr=>{
+      const ds=parseDate(r[pr.dateCol]); const sc=pr.scriptCol>=0?String(r[pr.scriptCol]||"").trim():"";
+      if(!ds&&!sc)return;
+      if(pr.isLast){ last={date:ds,templateName:sc}; }
+      else if(ds){ touches.push({id:uid(),date:ds,templateName:sc,status:ds<TODAY?"pending":"pending",sentAt:null,replied:false}); }
+      if(sc&&!seen.has(sc.toLowerCase())){ seen.add(sc.toLowerCase()); state.templates.push({id:uid(),name:sc,body:""}); }
+    });
+    newClients.push({id:uid(),name,phone:phoneC>=0?String(r[phoneC]||"").trim():"",leadType:typeC>=0?String(r[typeC]||"").trim():"",leadStatus:statusC>=0?String(r[statusC]||"").trim():"",notes:"",lastContact:last,touches});
+  });
+  if(replace)state.clients=newClients; else state.clients=state.clients.concat(newClients);
+  state.sample=false; parsed=null; save(); showImportPanel(); renderAll(); switchView("today");
+  const blanks=state.templates.filter(t=>!t.body).length;
+  toast(`Imported ${newClients.length} clients`+(blanks?` · ${blanks} template${blanks===1?"":"s"} need message text`:""));
+}
+function handleFile(file){
+  const name=file.name.toLowerCase();
+  const reader=new FileReader();
+  if(name.endsWith(".csv")){
+    reader.onload=()=>{ const rows=parseCSV(reader.result); if(rows.length<2){toast("That file looks empty");return;}
+      finishParse(rows[0],rows.slice(1)); };
+    reader.readAsText(file);
+  }else{
+    if(typeof XLSX==="undefined"){toast("Excel reader still loading — try again in a moment, or use CSV");return;}
+    reader.onload=()=>{ try{
+      const wb=XLSX.read(new Uint8Array(reader.result),{type:"array",cellDates:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,dateNF:'yyyy"-"mm"-"dd',defval:""});
+      const clean=aoa.filter(r=>r.some(c=>String(c).trim()!==""));
+      if(clean.length<2){toast("That sheet looks empty");return;}
+      finishParse(clean[0],clean.slice(1));
+    }catch(e){toast("Couldn't read that file");}};
+    reader.readAsArrayBuffer(file);
+  }
+}
+function finishParse(headers,rows){ parsed={headers:headers.map(h=>String(h||"").trim()),rows,mapping:null}; parsed.mapping=detectMapping(parsed.headers); showImportPanel(); $("#importPanel").scrollIntoView({behavior:"smooth",block:"nearest"}); }
+
+/* ---------- backup / restore / reset ---------- */
+function doBackup(){ const txt=JSON.stringify(state); $("#backupArea").value=txt;
+  navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Backup copied to clipboard")).catch(()=>{$("#backupArea").select();toast("Backup ready — copy the text below");}); }
+function doRestore(){ const txt=$("#backupArea").value.trim(); if(!txt){toast("Paste a backup first");return;}
+  try{const obj=JSON.parse(txt); if(!obj.clients||!obj.templates)throw 0; state=obj; state.settings=state.settings||{countryCode:"65"}; save();renderAll();toast("Data restored");}
+  catch(e){toast("That doesn't look like a valid backup");} }
+function doReset(){ const b=$("#resetBtn"); if(b.dataset.confirm){ state=freshState(); save();renderAll();switchView("today");toast("Reset to sample data"); } else { b.dataset.confirm="1"; b.textContent="Tap again to confirm reset"; setTimeout(()=>{b.dataset.confirm="";b.textContent="Reset all data";},4000); } }
+
+/* ---------- toast ---------- */
+let toastTimer=null;
+function toast(msg){ const t=$("#toast"); $("#toastMsg").textContent=msg; $("#toastAction").hidden=true; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2600); }
+function toastUndo(msg,fn){ const t=$("#toast"); $("#toastMsg").textContent=msg; const a=$("#toastAction"); a.hidden=false; a.textContent="Undo"; a.onclick=()=>{fn();t.classList.remove("show");}; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),4000); }
+
+/* ---------- nav / theme ---------- */
+function switchView(v){
+  $$(".view").forEach(s=>s.classList.toggle("active",s.id==="view-"+v));
+  $$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===v));
+  window.scrollTo({top:0});
+}
+function renderAll(){ renderToday(); renderClients(); renderTemplates(); }
+
+/* theme */
+(function initTheme(){ let saved; try{saved=localStorage.getItem("tapline.theme");}catch(e){}
+  if(saved)document.documentElement.setAttribute("data-theme",saved);
+  $("#themeBtn").onclick=()=>{ const cur=document.documentElement.getAttribute("data-theme");
+    const dark=cur?cur==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+    const next=dark?"light":"dark"; document.documentElement.setAttribute("data-theme",next);
+    try{localStorage.setItem("tapline.theme",next);}catch(e){} };
+})();
+
+/* ---------- wire up ---------- */
+$("#tabbar").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)switchView(b.dataset.view);});
+$("#settingsBtn").onclick=settingsForm;
+$("#addClientBtn").onclick=()=>clientForm(null);
+$("#addTplBtn").onclick=()=>{ state.templates.unshift({id:uid(),name:"New template",body:""}); save();renderTemplates(); };
+$("#clientSearch").addEventListener("input",renderClients);
+$("#typeFilter").addEventListener("change",renderClients);
+
+document.body.addEventListener("click",e=>{
+  const el=e.target.closest("[data-act]"); if(!el)return;
+  const act=el.dataset.act;
+  if(act==="clearSample"||el.id==="clearSample"){}
+  if(["open","undo","replied","skip","reschedule","editclient"].includes(act)){ handleAct(act,el.dataset.c,el.dataset.t,e); return; }
+  if(act==="tpldel"){ const id=el.dataset.id; if(el.dataset.confirm){state.templates=state.templates.filter(t=>t.id!==id);save();renderTemplates();toast("Template deleted");} else {el.dataset.confirm="1";el.style.color="var(--over)";toast("Tap delete again to confirm");} return; }
+});
+$("#sampleBanner").addEventListener("click",e=>{ if(e.target.id==="clearSample"){ state.clients=[];state.sample=false;save();renderAll();switchView("clients");toast("Sample cleared — add or import your clients"); } });
+
+// template edits (delegated input)
+$("#tplList").addEventListener("input",e=>{
+  const el=e.target; const id=el.dataset.id; if(!id)return; const t=state.templates.find(x=>x.id===id); if(!t)return;
+  if(el.dataset.act==="tplbody"){ t.body=el.value; const hint=el.nextElementSibling; if(hint)hint.textContent=el.value.length?el.value.length+" characters":""; save(); }
+  if(el.dataset.act==="tplname"){ t.name=el.value; save(); }
+});
+$("#tplList").addEventListener("change",()=>{renderToday();});
+
+// data tab
+$("#dropzone").onclick=()=>$("#fileInput").click();
+$("#fileInput").onchange=e=>{ if(e.target.files[0])handleFile(e.target.files[0]); e.target.value=""; };
+["dragover","dragenter"].forEach(ev=>$("#dropzone").addEventListener(ev,e=>{e.preventDefault();$("#dropzone").classList.add("drag");}));
+["dragleave","drop"].forEach(ev=>$("#dropzone").addEventListener(ev,e=>{e.preventDefault();$("#dropzone").classList.remove("drag");}));
+$("#dropzone").addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f)handleFile(f); });
+$("#copyBackup").onclick=doBackup;
+$("#restoreBtn").onclick=doRestore;
+$("#resetBtn").onclick=doReset;
+
+/* ---------- boot ---------- */
+state=load()||freshState();
+if(!state.settings)state.settings={countryCode:"65"};
+if(!Array.isArray(state.templates))state.templates=sampleTemplates();
+if(!Array.isArray(state.clients))state.clients=[];
+save();
+renderAll();
+</script>
